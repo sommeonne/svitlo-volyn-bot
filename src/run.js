@@ -1,0 +1,108 @@
+// One bot run: read the archive, post what is new for subqueue 6.2, update the state.
+// All I/O comes in through deps, so the rules can be tested with fakes.
+
+const { kyivNow, addDaysYmd, archiveTimeToDate } = require('./kyiv.js')
+const { latestItem } = require('./archive.js')
+const { isQuiet } = require('./messages.js')
+const { decideDay } = require('./decide.js')
+const { readScheduleImage } = require('./schedule-image.js')
+
+const GROUP = '6.2'
+const DOWN_REPORT_MS = 60 * 60000 // report a failing archive after 60 minutes
+const KEEPALIVE_MS = 7 * 24 * 60 * 60000
+const POST_LOG = 50
+const LASTING = ['archive', 'telegram'] // problems that last over runs; reported once
+
+// The 6.2 row of a schedule image. A cell of an unknown colour makes the image unreadable.
+function readRow62(bytes, read = readScheduleImage) {
+  const row = read(bytes)[GROUP]
+  if (!/^[01]{48}$/.test(row)) throw new Error(`${GROUP} row is not readable: ${row}`)
+  return row
+}
+
+// deps: { fetchArchive(fromYmd, toYmd), fetchImage(url), readRow(bytes), send(text, { silent }), log?(line) }
+// Returns { state, posts, problems, exitCode }. exitCode 1 = a problem not reported before.
+async function runOnce(input, deps, now) {
+  const state = structuredClone(input)
+  const log = deps.log || (() => {})
+  const { ymd: today, minutes } = kyivNow(now)
+  const tomorrow = addDaysYmd(today, 1)
+  for (const ymd of Object.keys(state.days)) if (ymd < today) delete state.days[ymd]
+
+  const problems = new Set()
+  const posts = []
+  let loadFailed = false
+  let items = null
+  try {
+    items = await deps.fetchArchive(addDaysYmd(today, -1), addDaysYmd(today, 2))
+  } catch (e) {
+    loadFailed = true
+    log(`archive: ${e.message}`)
+  }
+
+  for (const ymd of items ? [today, tomorrow] : []) {
+    const item = latestItem(items, ymd)
+    if (!item) {
+      log(`${ymd}: not published`)
+      continue
+    }
+    const url = item.imageUrl.contentUrl
+    const created = item.dateCreate
+    const prev = state.days[ymd]
+    if (prev && prev.url === url) {
+      log(`${ymd} ${url}: already read`)
+      continue
+    }
+    let bytes
+    try {
+      bytes = await deps.fetchImage(url)
+    } catch (e) {
+      loadFailed = true
+      log(`${ymd} ${url}: ${e.message}`)
+      continue
+    }
+    let row
+    try {
+      row = deps.readRow(bytes)
+    } catch (e) {
+      state.days[ymd] = { ...(prev || { row: null, posted: false }), url, created, unreadable: true }
+      problems.add(`unreadable ${url}`)
+      log(`${ymd} ${url}: ${e.message}`)
+      continue
+    }
+    const { kind, text } = decideDay(prev, row, { ymd, todayYmd: today, nowMinutes: minutes })
+    if (kind) {
+      const silent = isQuiet(minutes)
+      try {
+        await deps.send(text, { silent })
+      } catch (e) {
+        problems.add('telegram')
+        log(`${ymd} ${url}: ${e.message}`)
+        continue
+      }
+      posts.push({ ymd, kind, text, silent })
+      const delayMin = Math.round((now - archiveTimeToDate(created)) / 60000)
+      state.posts.push({ at: now.toISOString(), day: ymd, kind: row.includes('1') ? kind : 'none', delayMin })
+      log(`${ymd} ${url}: posted (${kind}${silent ? ', silent' : ''}, ${delayMin} min after the version)`)
+    } else {
+      log(`${ymd} ${url}: ${GROUP} has no change that matters, no post`)
+    }
+    state.days[ymd] = { url, created, row, posted: true, unreadable: false }
+  }
+  state.posts = state.posts.slice(-POST_LOG)
+
+  if (loadFailed) {
+    state.downSince = state.downSince || now.toISOString()
+    if (now - Date.parse(state.downSince) >= DOWN_REPORT_MS) problems.add('archive')
+  } else {
+    state.downSince = null
+  }
+
+  const list = [...problems]
+  const exitCode = list.some((p) => !input.reported.includes(p)) ? 1 : 0
+  state.reported = list.filter((p) => LASTING.includes(p))
+  if (!state.keepaliveAt || now - Date.parse(state.keepaliveAt) >= KEEPALIVE_MS) state.keepaliveAt = now.toISOString()
+  return { state, posts, problems: list, exitCode }
+}
+
+module.exports = { runOnce, readRow62 }
