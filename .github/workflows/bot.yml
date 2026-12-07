@@ -1,0 +1,33 @@
+# Runs the bot: reads the schedule archive, posts to the Telegram channel, commits state.json.
+name: bot
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: bot
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: node bin/bot.js
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+      # Runs also when the bot step fails: the state records which problem was reported,
+      # so the next runs do not send the same failure e-mail again.
+      - name: Save the state
+        if: ${{ !cancelled() }}
+        run: |
+          git diff --quiet -- state.json && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update the bot state' -- state.json
+          git pull --rebase
+          git push
