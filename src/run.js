@@ -20,7 +20,8 @@ function readRow62(bytes, read = readScheduleImage) {
   return row
 }
 
-// deps: { fetchArchive(fromYmd, toYmd), fetchImage(url), readRow(bytes), send(text, { silent }), log?(line) }
+// deps: { fetchArchive(fromYmd, toYmd), fetchImage(url), readRow(bytes),
+//         send(text, { silent }) -> messageId, remove?(messageId), log?(line) }
 // Returns { state, posts, problems, exitCode }. exitCode 1 = a problem not reported before.
 async function runOnce(input, deps, now) {
   const state = structuredClone(input)
@@ -71,9 +72,10 @@ async function runOnce(input, deps, now) {
     }
     const { kind, text } = decideDay(prev, row, { ymd, todayYmd: today, nowMinutes: minutes })
     const silent = isQuiet(minutes)
+    let messageId = (prev && prev.messageId) || null
     if (kind) {
       try {
-        await deps.send(text, { silent })
+        messageId = (await deps.send(text, { silent })) || null
       } catch (e) {
         problems.add('telegram')
         log(`${ymd} ${url}: ${e.message}`)
@@ -81,7 +83,15 @@ async function runOnce(input, deps, now) {
       }
     }
     // Save the day at once after a post, so nothing later in this run can make it post again.
-    state.days[ymd] = { url, created, row, posted: true, unreadable: false }
+    state.days[ymd] = { url, created, row, posted: true, unreadable: false, messageId }
+    // The new post replaces the old post of the day, so the channel shows one current post a day.
+    if (kind && prev && prev.messageId && deps.remove) {
+      try {
+        await deps.remove(prev.messageId)
+      } catch (e) {
+        log(`${ymd}: old post ${prev.messageId} not deleted: ${e.message}`)
+      }
+    }
     if (!kind) {
       log(`${ymd} ${url}: ${GROUP} has no change that matters, no post`)
       continue

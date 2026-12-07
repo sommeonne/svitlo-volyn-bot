@@ -23,7 +23,8 @@ Post format (Telegram HTML):
 ┃ 18:30 – 22:00
 ```
 
-A change post shows the new times in bold and the replaced times struck through.
+A change post shows the new times in bold and the replaced times struck through. It replaces
+the day's earlier post: the bot deletes that post, so the channel shows one current post a day.
 
 ## When something fails
 

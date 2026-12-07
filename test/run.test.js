@@ -36,9 +36,15 @@ function deps(items, rows, opts = {}) {
     if (rows[url] === 'bad') throw new Error('6.2 row is not readable')
     return rows[url]
   }
+  d.removed = []
   d.send = async (text, { silent }) => {
     if (opts.sendFails && opts.sendFails(text)) throw new Error('Telegram: Bad Request')
     d.sent.push({ text, silent })
+    return (opts.firstId || 101) + d.sent.length - 1
+  }
+  d.remove = async (messageId) => {
+    if (opts.removeFails) throw new Error('Telegram: Bad Request: message to delete not found')
+    d.removed.push(messageId)
   }
   return d
 }
@@ -102,7 +108,7 @@ test('unreadable version: no post, one failure, no retry', async () => {
   assert.deepEqual(d1.sent, [])
   assert.equal(r1.exitCode, 1)
   assert.deepEqual(r1.problems, ['unreadable'])
-  assert.deepEqual(r1.state.days[T], { url: '/t2', created: '2026-12-07T17:58:00+00:00', row: A, posted: true, unreadable: true })
+  assert.deepEqual(r1.state.days[T], { url: '/t2', created: '2026-12-07T17:58:00+00:00', row: A, posted: true, unreadable: true, messageId: 101 })
   const d2 = deps(items, rows)
   const r2 = await runOnce(r1.state, d2, later(10))
   assert.equal(r2.exitCode, 0)
@@ -216,4 +222,42 @@ test('a new image format: one failure for many unreadable versions', async () =>
   const r3 = await runOnce(r2.state, deps([...I1, v(4, '2026-12-07T18:07:00')], rows), later(15))
   assert.equal(r3.state.days[T].unreadable, false)
   assert.deepEqual(r3.state.reported, [])
+})
+
+test('the first post of a day stores its message ID', async () => {
+  const r = await runOnce(emptyState(), deps(I1, ROWS), NOW)
+  assert.equal(r.state.days[T].messageId, 101)
+  assert.equal(r.state.days[M].messageId, 102)
+})
+
+test('a change post replaces the old post of the day', async () => {
+  const d = deps([...I1, item(T, '2026-12-07T17:58:00', '/t2')], { ...ROWS, '/t2': B }, { firstId: 103 })
+  const r = await runOnce(await firstState(), d, later(5))
+  assert.equal(d.sent.length, 1)
+  assert.deepEqual(d.removed, [101])
+  assert.equal(r.state.days[T].messageId, 103)
+})
+
+test('no post, no delete', async () => {
+  const d = deps([...I1, item(T, '2026-12-07T17:58:00', '/t2')], { ...ROWS, '/t2': A })
+  const r = await runOnce(await firstState(), d, later(5))
+  assert.deepEqual(d.removed, [])
+  assert.equal(r.state.days[T].messageId, 101)
+})
+
+test('a failed delete keeps the new post and is not a problem', async () => {
+  const d = deps([...I1, item(T, '2026-12-07T17:58:00', '/t2')], { ...ROWS, '/t2': B }, { firstId: 103, removeFails: true })
+  const r = await runOnce(await firstState(), d, later(5))
+  assert.equal(d.sent.length, 1)
+  assert.equal(r.exitCode, 0)
+  assert.equal(r.state.days[T].messageId, 103)
+})
+
+test('a day posted before message IDs were saved changes without a delete', async () => {
+  const s = await firstState()
+  delete s.days[T].messageId
+  const d = deps([...I1, item(T, '2026-12-07T17:58:00', '/t2')], { ...ROWS, '/t2': B }, { firstId: 103 })
+  const r = await runOnce(s, d, later(5))
+  assert.deepEqual(d.removed, [])
+  assert.equal(r.state.days[T].messageId, 103)
 })

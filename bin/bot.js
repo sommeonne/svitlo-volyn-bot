@@ -5,7 +5,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { fetchArchive, fetchImage } = require('../src/archive.js')
-const { sendMessage } = require('../src/telegram.js')
+const { sendMessage, deleteMessage } = require('../src/telegram.js')
 const { parseState } = require('../src/state.js')
 const { runOnce, readRow62 } = require('../src/run.js')
 
@@ -23,11 +23,15 @@ async function main() {
   const send = dryRun
     ? async (text, { silent }) => console.log(`--- post (silent: ${silent}) ---\n${text}`)
     : (text, { silent }) => sendMessage({ token, chatId, text, silent })
+  const remove = dryRun
+    ? async (messageId) => console.log(`--- delete post ${messageId} ---`)
+    : (messageId) => deleteMessage({ token, chatId, messageId })
   const deps = {
     fetchArchive: (fromYmd, toYmd) => fetchArchive(fromYmd, toYmd),
     fetchImage: (url) => fetchImage(url),
     readRow: readRow62,
     send,
+    remove,
     log: (line) => console.log(line),
   }
   const result = await runOnce(parseState(before), deps, new Date())

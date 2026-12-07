@@ -1,8 +1,9 @@
 // The bot's memory, kept in state.json and committed to the repo by the workflow.
 //
-// days[ymd]   = { url, created, row, posted, unreadable } for today and tomorrow:
+// days[ymd]   = { url, created, row, posted, unreadable, messageId } for today and tomorrow:
 //               the last version read, its archive time, the last good 6.2 row (or null),
-//               whether the day was posted, whether the last version could not be read.
+//               whether the day was posted, whether the last version could not be read,
+//               and the Telegram message ID of the day's current post (deleted when it is replaced).
 // downSince   = when the archive or an image first failed to load (ISO), or null.
 // reported    = lasting problems already reported by a failed run ('archive', 'telegram', 'unreadable').
 // posts       = the last 50 posts: { at, day, kind: 'new' | 'change' | 'none', delayMin }.
