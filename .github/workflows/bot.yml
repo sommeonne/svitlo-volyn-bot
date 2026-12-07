@@ -12,7 +12,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # The newest commit of the branch, not the commit of the run event: a re-run, or a run
+      # that waited for the previous one, must read the newest state.json, or it posts again.
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
       - uses: actions/setup-node@v5
         with:
           node-version: 24

@@ -11,7 +11,7 @@ const GROUP = '6.2'
 const DOWN_REPORT_MS = 60 * 60000 // report a failing archive after 60 minutes
 const KEEPALIVE_MS = 7 * 24 * 60 * 60000
 const POST_LOG = 50
-const LASTING = ['archive', 'telegram'] // problems that last over runs; reported once
+const LASTING = ['archive', 'telegram', 'unreadable'] // problems that last over runs; reported once
 
 // The 6.2 row of a schedule image. A cell of an unknown colour makes the image unreadable.
 function readRow62(bytes, read = readScheduleImage) {
@@ -66,13 +66,12 @@ async function runOnce(input, deps, now) {
       row = deps.readRow(bytes)
     } catch (e) {
       state.days[ymd] = { ...(prev || { row: null, posted: false }), url, created, unreadable: true }
-      problems.add(`unreadable ${url}`)
       log(`${ymd} ${url}: ${e.message}`)
       continue
     }
     const { kind, text } = decideDay(prev, row, { ymd, todayYmd: today, nowMinutes: minutes })
+    const silent = isQuiet(minutes)
     if (kind) {
-      const silent = isQuiet(minutes)
       try {
         await deps.send(text, { silent })
       } catch (e) {
@@ -80,15 +79,22 @@ async function runOnce(input, deps, now) {
         log(`${ymd} ${url}: ${e.message}`)
         continue
       }
-      posts.push({ ymd, kind, text, silent })
-      const delayMin = Math.round((now - archiveTimeToDate(created)) / 60000)
-      state.posts.push({ at: now.toISOString(), day: ymd, kind: row.includes('1') ? kind : 'none', delayMin })
-      log(`${ymd} ${url}: posted (${kind}${silent ? ', silent' : ''}, ${delayMin} min after the version)`)
-    } else {
-      log(`${ymd} ${url}: ${GROUP} has no change that matters, no post`)
     }
+    // Save the day at once after a post, so nothing later in this run can make it post again.
     state.days[ymd] = { url, created, row, posted: true, unreadable: false }
+    if (!kind) {
+      log(`${ymd} ${url}: ${GROUP} has no change that matters, no post`)
+      continue
+    }
+    posts.push({ ymd, kind, text, silent })
+    const at = archiveTimeToDate(created).getTime()
+    const delayMin = Number.isNaN(at) ? null : Math.round((now.getTime() - at) / 60000)
+    state.posts.push({ at: now.toISOString(), day: ymd, kind: row.includes('1') ? kind : 'none', delayMin })
+    log(`${ymd} ${url}: posted (${kind}${silent ? ', silent' : ''}, ${delayMin} min after the version)`)
   }
+  // A day whose newest version cannot be read (for example a new colour in the table) is one
+  // lasting problem until a readable version comes, however many versions come meanwhile.
+  if (Object.values(state.days).some((d) => d.unreadable)) problems.add('unreadable')
   state.posts = state.posts.slice(-POST_LOG)
 
   if (loadFailed) {

@@ -38,9 +38,11 @@ test('fetchArchive rejects a bad answer', async () => {
   await assert.rejects(fetchArchive('2026-12-06', '2026-12-09', fakeFetch([{ status: 200, body: {} }])), /unknown answer/)
 })
 
+const PNG = [137, 80, 78, 71, 13, 10, 26, 10]
+
 test('fetchImage returns the bytes', async () => {
-  const f = fakeFetch([{ status: 200, body: [1, 2, 3] }])
-  assert.deepEqual(await fetchImage('/media/x.png', f), new Uint8Array([1, 2, 3]))
+  const f = fakeFetch([{ status: 200, body: [...PNG, 1, 2, 3] }])
+  assert.deepEqual(await fetchImage('/media/x.png', f), new Uint8Array([...PNG, 1, 2, 3]))
   assert.equal(f.calls[0].url, 'https://api-voe-poweron.inneti.net/media/x.png')
   await assert.rejects(fetchImage('/media/x.png', fakeFetch([{ status: 404, body: [] }])), /HTTP 404/)
 })
@@ -55,4 +57,10 @@ test('latestItem picks the newest revision of the day', () => {
   assert.equal(latestItem(items, '2026-12-07').imageUrl.contentUrl, '/c.png')
   assert.equal(latestItem(items, '2026-12-08').imageUrl.contentUrl, '/d.png')
   assert.equal(latestItem(items, '2026-12-09'), null)
+})
+
+test('fetchImage rejects a body that is not a PNG', async () => {
+  // For example a maintenance page with HTTP 200: a load error (retried), not an unreadable schedule.
+  const html = [...Buffer.from('<!DOCTYPE html><html>')]
+  await assert.rejects(fetchImage('/media/x.png', fakeFetch([{ status: 200, body: html }])), /not a PNG/)
 })

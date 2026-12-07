@@ -50,6 +50,7 @@ function offsetMs(ms) {
 // Read the wall time as UTC, then move it by the Kyiv offset (checked twice for DST days).
 function archiveTimeToDate(dateCreate) {
   const guess = Date.parse(String(dateCreate).slice(0, 19) + 'Z')
+  if (Number.isNaN(guess)) return new Date(NaN)
   const first = guess - offsetMs(guess)
   return new Date(guess - offsetMs(first))
 }

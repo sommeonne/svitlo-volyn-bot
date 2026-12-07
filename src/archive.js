@@ -4,6 +4,7 @@
 const API_BASE = 'https://api-voe-poweron.inneti.net'
 const TIMEOUT_MS = 20000
 const MAX_PAGES = 5
+const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10]
 
 // All archive items for the days fromYmd..toYmd (inclusive). 30 items a page, newest first.
 async function fetchArchive(fromYmd, toYmd, fetchFn = fetch) {
@@ -23,10 +24,13 @@ async function fetchArchive(fromYmd, toYmd, fetchFn = fetch) {
 }
 
 // The bytes of a schedule image ('/media/2026/12/…_GPV.png').
+// A body that is not a PNG (for example a maintenance page) is a load error, so it is retried.
 async function fetchImage(contentUrl, fetchFn = fetch) {
   const res = await fetchFn(API_BASE + contentUrl, { signal: AbortSignal.timeout(TIMEOUT_MS) })
   if (!res.ok) throw new Error(`Image: HTTP ${res.status}`)
-  return new Uint8Array(await res.arrayBuffer())
+  const bytes = new Uint8Array(await res.arrayBuffer())
+  if (!PNG_SIGNATURE.every((b, i) => bytes[i] === b)) throw new Error('Image: not a PNG')
+  return bytes
 }
 
 // The archive items of one day -> the newest revision (the newest dateCreate), or null.

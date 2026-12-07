@@ -101,7 +101,7 @@ test('unreadable version: no post, one failure, no retry', async () => {
   const r1 = await runOnce(await firstState(), d1, later(5))
   assert.deepEqual(d1.sent, [])
   assert.equal(r1.exitCode, 1)
-  assert.deepEqual(r1.problems, ['unreadable /t2'])
+  assert.deepEqual(r1.problems, ['unreadable'])
   assert.deepEqual(r1.state.days[T], { url: '/t2', created: '2026-12-07T17:58:00+00:00', row: A, posted: true, unreadable: true })
   const d2 = deps(items, rows)
   const r2 = await runOnce(r1.state, d2, later(10))
@@ -195,4 +195,25 @@ test('readRow62 reads subqueue 6.2 and rejects unknown cells', () => {
   const bytes = new Uint8Array(fs.readFileSync(path.join(__dirname, 'fixtures', 'gpv-2026-12-07.png')))
   assert.equal(readRow62(bytes), A)
   assert.throws(() => readRow62(bytes, () => ({ '6.2': '0?' + '0'.repeat(46) })), /not readable/)
+})
+
+test('a version with no archive time still saves the day after the post', async () => {
+  const d = deps([{ ...item(T, '2026-12-07T17:50:00', '/t1'), dateCreate: null }], ROWS)
+  const r = await runOnce(emptyState(), d, NOW)
+  assert.equal(d.sent.length, 1)
+  assert.equal(r.state.days[T].posted, true)
+  assert.equal(r.state.posts[0].delayMin, null)
+})
+
+test('a new image format: one failure for many unreadable versions', async () => {
+  const rows = { ...ROWS, '/t2': 'bad', '/t3': 'bad', '/t4': A }
+  const v = (n, created) => item(T, created, `/t${n}`)
+  const r1 = await runOnce(await firstState(), deps([...I1, v(2, '2026-12-07T17:58:00')], rows), later(5))
+  assert.equal(r1.exitCode, 1)
+  assert.deepEqual(r1.problems, ['unreadable'])
+  const r2 = await runOnce(r1.state, deps([...I1, v(3, '2026-12-07T18:02:00')], rows), later(10))
+  assert.equal(r2.exitCode, 0)
+  const r3 = await runOnce(r2.state, deps([...I1, v(4, '2026-12-07T18:07:00')], rows), later(15))
+  assert.equal(r3.state.days[T].unreadable, false)
+  assert.deepEqual(r3.state.reported, [])
 })
