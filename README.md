@@ -3,7 +3,7 @@
 Posts the planned power outage schedule (ГПВ) of **subqueue 6.2** in Volodymyr (Volyn oblast)
 to a private Telegram channel.
 
-Every 5 minutes a GitHub Actions job reads the Volynoblenergo schedule archive
+Every 5 minutes cron-job.org starts a GitHub Actions job (through the GitHub API) that reads the Volynoblenergo schedule archive
 (`api-voe-poweron.inneti.net`). The archive keeps each version of each day's schedule as a PNG
 image. The bot reads the 6.2 row from the image and posts when:
 
@@ -68,14 +68,14 @@ Node 24, no packages.
 
 ## Notes
 
-- **Keepalive.** GitHub turns off scheduled workflows in a public repo after 60 days with no
-  activity. `keepaliveAt` in `state.json` changes at least once a week, so the bot commits at
-  least weekly (the same method the widely used keepalive-workflow action used: commits by the
-  Actions bot).
 - **Test week.** `state.json` → `posts[].delayMin` is the delay of each post after the archive
   version. Run start times: `gh run list -R sommeonne/svitlo-volyn-bot -w bot -L 100`.
-- **If scheduled runs start too late.** Add an external timer: a free cron-job.org job every
-  5 minutes that sends
+- **Trigger.** The workflow has no GitHub schedule: its runs were late. A cron-job.org job
+  ("svitlo-volyn-bot trigger", every 5 minutes, Kyiv time) sends
   `POST https://api.github.com/repos/sommeonne/svitlo-volyn-bot/actions/workflows/bot.yml/dispatches`
-  with the body `{"ref":"main"}` and the header `Authorization: Bearer <token>`. Use a
-  fine-grained token with "Actions: write" on this repo only. No code change is needed.
+  with the body `{"ref":"main"}` and the header `Authorization: Bearer <token>`. The token is a
+  fine-grained token with "Actions: Read and write" on this repo only. When it expires, the job
+  fails and cron-job.org e-mails the owner (after 3 failures in a row): make a new token and put
+  it in the job's Authorization header.
+- **Keepalive.** Without a GitHub schedule, GitHub's 60-day rule for scheduled workflows does
+  not apply; `keepaliveAt` stays as a harmless weekly commit.

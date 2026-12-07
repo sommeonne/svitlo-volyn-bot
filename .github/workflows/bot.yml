@@ -1,8 +1,8 @@
 # Runs the bot: reads the schedule archive, posts to the Telegram channel, commits state.json.
 name: bot
+# Started every 5 minutes by cron-job.org through the GitHub API (workflow_dispatch),
+# because GitHub's own schedule was late. Can also be started by hand.
 on:
-  schedule:
-    - cron: '3-58/5 * * * *'
   workflow_dispatch:
 permissions:
   contents: write

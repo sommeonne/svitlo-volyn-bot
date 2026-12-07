@@ -19,6 +19,8 @@ test('runs never overlap', () => {
   assert.match(yml, /concurrency:\n\s+group: bot\n\s+cancel-in-progress: false/)
 })
 
-test('runs every 5 minutes, away from the top of the hour, and by hand', () => {
-  assert.match(yml, /on:\n\s+schedule:\n\s+- cron: '3-58\/5 \* \* \* \*'\n\s+workflow_dispatch:/)
+test('runs only when started through the API (cron-job.org every 5 minutes) or by hand', () => {
+  // GitHub's own schedule was late and unreliable, so the owner chose cron-job.org instead.
+  assert.match(yml, /on:\n\s+workflow_dispatch:\npermissions:/)
+  assert.doesNotMatch(yml, /schedule:/)
 })
