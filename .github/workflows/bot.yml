@@ -1,6 +1,8 @@
 # Runs the bot: reads the schedule archive, posts to the Telegram channel, commits state.json.
 name: bot
 on:
+  schedule:
+    - cron: '3-58/5 * * * *'
   workflow_dispatch:
 permissions:
   contents: write

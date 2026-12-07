@@ -18,3 +18,7 @@ test('the state is saved also when the bot step fails', () => {
 test('runs never overlap', () => {
   assert.match(yml, /concurrency:\n\s+group: bot\n\s+cancel-in-progress: false/)
 })
+
+test('runs every 5 minutes, away from the top of the hour, and by hand', () => {
+  assert.match(yml, /on:\n\s+schedule:\n\s+- cron: '3-58\/5 \* \* \* \*'\n\s+workflow_dispatch:/)
+})
