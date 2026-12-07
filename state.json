@@ -1,10 +1,23 @@
 {
   "version": 1,
-  "days": {},
+  "days": {
+    "2026-12-07": {
+      "url": "/media/2026/12/6b170dbf70483_GPV.png",
+      "created": "2026-12-07T21:49:19+00:00",
+      "row": "000000000000000000001110000000000000011111110000",
+      "posted": true,
+      "unreadable": false
+    }
+  },
   "downSince": null,
-  "reported": [
-    "telegram"
+  "reported": [],
+  "posts": [
+    {
+      "at": "2026-12-07T19:50:34.948Z",
+      "day": "2026-12-07",
+      "kind": "new",
+      "delayMin": 1
+    }
   ],
-  "posts": [],
   "keepaliveAt": "2026-12-07T19:47:23.508Z"
 }
