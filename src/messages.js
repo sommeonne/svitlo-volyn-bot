@@ -26,11 +26,8 @@ const fmtTime = (m) => `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`
 // '10:00 – 11:30' (en dash with spaces).
 const fmtRange = (iv) => `${fmtTime(iv.start)} – ${fmtTime(iv.end)}`
 
-// '5 год без світла', '4,5 год без світла'.
-function fmtTotal(intervals) {
-  const hours = intervals.reduce((sum, iv) => sum + iv.end - iv.start, 0) / 60
-  return `${String(hours).replace('.', ',')} год без світла`
-}
+// The line before the outage times.
+const LEAD = 'Світло буде відсутнє:'
 
 const same = (a, b) => a.start === b.start && a.end === b.end
 const overlap = (a, b) => a.start < b.end && b.start < a.end
@@ -77,18 +74,19 @@ function dayPost(ymd, todayYmd, row) {
   const ivs = rowToIntervals(row)
   if (ivs.length === 0) return `<b>✅ ${label} — без відключень</b>`
   const lines = ivs.map((iv) => `<b>${fmtRange(iv)}</b>`).join('\n')
-  return `<b>⚡ ${label}</b>\n<blockquote>${lines}</blockquote>\n\n<i>${fmtTotal(ivs)}</i>`
+  return `<b>⚡ ${label}</b>\n${LEAD}\n<blockquote>${lines}</blockquote>`
 }
 
 // A day whose schedule changed: all current outages bold, replaced and removed ones struck through.
 function changePost(ymd, todayYmd, oldRow, newRow) {
   const ivs = rowToIntervals(newRow)
   const lines = pairChanges(rowToIntervals(oldRow || ''), ivs).map(line).join('\n')
-  const total = ivs.length ? fmtTotal(ivs) : 'без відключень'
-  return `<b>🔄 ${dayLabel(ymd, todayYmd)} — графік змінено</b>\n<blockquote>${lines}</blockquote>\n\n<i>${total}</i>`
+  const head = `<b>🔄 ${dayLabel(ymd, todayYmd)} — графік змінено</b>`
+  if (ivs.length === 0) return `${head}\n<blockquote>${lines}</blockquote>\n\n<i>без відключень</i>`
+  return `${head}\n${LEAD}\n<blockquote>${lines}</blockquote>`
 }
 
 // 23:00–07:00 Kyiv: posts arrive without sound.
 const isQuiet = (minutes) => minutes < 7 * 60 || minutes >= 23 * 60
 
-module.exports = { rowToIntervals, fmtRange, fmtTotal, pairChanges, dayPost, changePost, isQuiet }
+module.exports = { rowToIntervals, fmtRange, pairChanges, dayPost, changePost, isQuiet }

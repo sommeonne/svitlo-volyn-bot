@@ -18,9 +18,9 @@ Post format (Telegram HTML):
 
 ```
 ⚡ Завтра, вт 08.12
+Світло буде відсутнє:
 ┃ 10:00 – 11:30
 ┃ 18:30 – 22:00
-5 год без світла
 ```
 
 A change post shows the new times in bold and the replaced times struck through.
