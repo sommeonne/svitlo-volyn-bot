@@ -1,0 +1,7 @@
+{
+  "name": "svitlo-volyn-bot",
+  "private": true,
+  "description": "Posts the planned power outage schedule of subqueue 6.2 (Volodymyr) to a Telegram channel",
+  "engines": { "node": ">=24" },
+  "scripts": { "test": "node --test" }
+}
