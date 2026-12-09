@@ -6,7 +6,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { runOnce, readRow62 } = require('../src/run.js')
 const { emptyState } = require('../src/state.js')
-const { dayPost, changePost } = require('../src/messages.js')
+const { dayPost, changePost, reminderPost } = require('../src/messages.js')
 const { row } = require('./helpers.js')
 
 const T = '2026-12-07'
@@ -260,4 +260,109 @@ test('a day posted before message IDs were saved changes without a delete', asyn
   const r = await runOnce(s, d, later(5))
   assert.deepEqual(d.removed, [])
   assert.equal(r.state.days[T].messageId, 103)
+})
+
+// Reminders. Row A of today has the outage 18:30 – 22:00. firstState() posts today (101) and tomorrow (102).
+const IV = { start: 1110, end: 1320 } // A's 18:30 – 22:00
+
+test('reminder 15 minutes before an outage, once', async () => {
+  const d = deps(I1, ROWS, { firstId: 201 })
+  const r = await runOnce(await firstState(), d, later(15))
+  assert.deepEqual(d.sent, [{ text: reminderPost(IV, 15), silent: false }])
+  assert.deepEqual(r.state.reminders, [{ day: T, ...IV, messageId: 201 }])
+  assert.equal(r.state.posts.length, 2)
+  const d2 = deps(I1, ROWS)
+  await runOnce(r.state, d2, later(20))
+  assert.deepEqual(d2.sent, [])
+})
+
+test('when the 18:15 run fails, the 18:20 run sends the reminder', async () => {
+  const d = deps(I1, ROWS)
+  await runOnce(await firstState(), d, later(20))
+  assert.deepEqual(d.sent, [{ text: reminderPost(IV, 10), silent: false }])
+})
+
+test('the 18:25 run is the last that sends the reminder', async () => {
+  const d = deps(I1, ROWS)
+  await runOnce(await firstState(), d, later(25))
+  assert.deepEqual(d.sent, [{ text: reminderPost(IV, 5), silent: false }])
+  const d2 = deps(I1, ROWS)
+  await runOnce(await firstState(), d2, later(26))
+  assert.deepEqual(d2.sent, [])
+})
+
+test('no reminder at 06:45 for an outage at 07:00', async () => {
+  const d = deps([item(T, '2026-12-07T05:00:00', '/n1')], { '/n1': row([7, 9]) })
+  const r = await runOnce(emptyState(), d, new Date('2026-12-07T04:45:00Z'))
+  assert.equal(d.sent.length, 1) // the day post only
+  assert.deepEqual(r.state.reminders, [])
+})
+
+test('a change deletes the reminder of a moved outage, and the new time gets its own reminder', async () => {
+  const r1 = await runOnce(await firstState(), deps(I1, ROWS, { firstId: 201 }), later(15))
+  const C = row([10, 11.5], [19, 22])
+  const items = [...I1, item(T, '2026-12-07T18:18:00', '/t2')]
+  const d2 = deps(items, { ...ROWS, '/t2': C }, { firstId: 301 })
+  const r2 = await runOnce(r1.state, d2, later(20))
+  assert.deepEqual(d2.sent, [{ text: changePost(T, T, A, C), silent: false }])
+  assert.deepEqual(d2.removed, [101, 201])
+  assert.deepEqual(r2.state.reminders, [])
+  const d3 = deps(items, { ...ROWS, '/t2': C }, { firstId: 401 })
+  const r3 = await runOnce(r2.state, d3, later(45))
+  assert.deepEqual(d3.sent, [{ text: reminderPost({ start: 1140, end: 1320 }, 15), silent: false }])
+  assert.deepEqual(r3.state.reminders, [{ day: T, start: 1140, end: 1320, messageId: 401 }])
+})
+
+test('a change that does not touch the reminded outage keeps the reminder', async () => {
+  const r1 = await runOnce(await firstState(), deps(I1, ROWS, { firstId: 201 }), later(15))
+  const C = row([10, 11.5], [18.5, 22], [23, 24])
+  const d2 = deps([...I1, item(T, '2026-12-07T18:18:00', '/t2')], { ...ROWS, '/t2': C }, { firstId: 301 })
+  const r2 = await runOnce(r1.state, d2, later(20))
+  assert.deepEqual(d2.removed, [101])
+  assert.deepEqual(r2.state.reminders, [{ day: T, ...IV, messageId: 201 }])
+})
+
+test('a change post comes before the reminder in the same run', async () => {
+  const C = row([10, 11.5], [18.5, 23])
+  const d = deps([...I1, item(T, '2026-12-07T18:14:00', '/t2')], { ...ROWS, '/t2': C })
+  await runOnce(await firstState(), d, later(15))
+  assert.deepEqual(d.sent, [
+    { text: changePost(T, T, A, C), silent: false },
+    { text: reminderPost({ start: 1110, end: 1380 }, 15), silent: false },
+  ])
+})
+
+test('Telegram rejects the reminder: the next run in the window sends it', async () => {
+  const r1 = await runOnce(await firstState(), deps(I1, ROWS, { sendFails: (t) => t.includes('⏰') }), later(15))
+  assert.equal(r1.exitCode, 1)
+  assert.deepEqual(r1.problems, ['telegram'])
+  assert.deepEqual(r1.state.reminders, [])
+  const d2 = deps(I1, ROWS)
+  const r2 = await runOnce(r1.state, d2, later(20))
+  assert.deepEqual(d2.sent, [{ text: reminderPost(IV, 10), silent: false }])
+  assert.equal(r2.exitCode, 0)
+})
+
+test('a stale reminder that cannot be deleted is forgotten, and the run does not fail', async () => {
+  const r1 = await runOnce(await firstState(), deps(I1, ROWS, { firstId: 201 }), later(15))
+  const C = row([10, 11.5], [19, 22])
+  const d2 = deps([...I1, item(T, '2026-12-07T18:18:00', '/t2')], { ...ROWS, '/t2': C }, { removeFails: true })
+  const r2 = await runOnce(r1.state, d2, later(20))
+  assert.deepEqual(r2.state.reminders, [])
+  assert.equal(r2.exitCode, 0)
+})
+
+test('after an unreadable version, the reminder uses the last good row', async () => {
+  const items = [...I1, item(T, '2026-12-07T18:05:00', '/t2')]
+  const rows = { ...ROWS, '/t2': 'bad' }
+  const r1 = await runOnce(await firstState(), deps(items, rows), later(5))
+  const d = deps(items, rows)
+  await runOnce(r1.state, d, later(15))
+  assert.deepEqual(d.sent, [{ text: reminderPost(IV, 15), silent: false }])
+})
+
+test('reminders of yesterday are forgotten at midnight', async () => {
+  const r1 = await runOnce(await firstState(), deps(I1, ROWS), later(15))
+  const r2 = await runOnce(r1.state, deps(I1, ROWS), new Date('2026-12-07T22:05:00Z'))
+  assert.deepEqual(r2.state.reminders, [])
 })

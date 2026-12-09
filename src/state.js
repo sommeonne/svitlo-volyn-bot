@@ -8,9 +8,10 @@
 // reported    = lasting problems already reported by a failed run ('archive', 'telegram', 'unreadable').
 // posts       = the last 50 posts: { at, day, kind: 'new' | 'change' | 'none', delayMin }.
 // keepaliveAt = changes at least weekly, so the bot commits and GitHub keeps the schedule on.
+// reminders  = the reminders sent today: { day, start, end, messageId } (start and end in minutes since midnight).
 
 function emptyState() {
-  return { version: 1, days: {}, downSince: null, reported: [], posts: [], keepaliveAt: null }
+  return { version: 1, days: {}, downSince: null, reported: [], posts: [], keepaliveAt: null, reminders: [] }
 }
 
 // text: the content of state.json, or null when there is no file.
