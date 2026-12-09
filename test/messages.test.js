@@ -1,7 +1,7 @@
 // Post texts (Telegram HTML). The exact strings are the approved format (variant A).
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { dayPost, changePost, pairChanges, isQuiet } = require('../src/messages.js')
+const { dayPost, changePost, pairChanges, isQuiet, reminderPost } = require('../src/messages.js')
 const { row } = require('./helpers.js')
 
 test('dayPost with outages', () => {
@@ -52,4 +52,8 @@ test('pairChanges: one interval split in two', () => {
 
 test('isQuiet edges', () => {
   assert.deepEqual([1379, 1380, 419, 420].map(isQuiet), [false, true, true, false])
+})
+
+test('reminderPost', () => {
+  assert.equal(reminderPost({ start: 600, end: 690 }, 15), '<b>⏰ Через 15 хв відключення</b>\n<blockquote><b>10:00 – 11:30</b></blockquote>')
 })

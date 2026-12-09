@@ -3,9 +3,10 @@
 
 const { kyivNow, addDaysYmd, archiveTimeToDate } = require('./kyiv.js')
 const { latestItem } = require('./archive.js')
-const { isQuiet } = require('./messages.js')
+const { isQuiet, reminderPost, fmtRange } = require('./messages.js')
 const { decideDay } = require('./decide.js')
 const { readScheduleImage } = require('./schedule-image.js')
+const { dueOutages, staleReminders } = require('./remind.js')
 
 const GROUP = '6.2'
 const DOWN_REPORT_MS = 60 * 60000 // report a failing archive after 60 minutes
@@ -102,6 +103,7 @@ async function runOnce(input, deps, now) {
     state.posts.push({ at: now.toISOString(), day: ymd, kind: row.includes('1') ? kind : 'none', delayMin })
     log(`${ymd} ${url}: posted (${kind}${silent ? ', silent' : ''}, ${delayMin} min after the version)`)
   }
+  await remind(state, deps, { today, minutes, problems, log })
   // A day whose newest version cannot be read (for example a new colour in the table) is one
   // lasting problem until a readable version comes, however many versions come meanwhile.
   if (Object.values(state.days).some((d) => d.unreadable)) problems.add('unreadable')
@@ -119,6 +121,36 @@ async function runOnce(input, deps, now) {
   state.reported = list.filter((p) => LASTING.includes(p))
   if (!state.keepaliveAt || now - Date.parse(state.keepaliveAt) >= KEEPALIVE_MS) state.keepaliveAt = now.toISOString()
   return { state, posts, problems: list, exitCode }
+}
+
+// Reminders for today's outages, after the day posts, so a change post comes first.
+// A reminder whose outage moved or went away before it started is deleted. The new time gets its own.
+async function remind(state, deps, { today, minutes, problems, log }) {
+  state.reminders = (state.reminders || []).filter((r) => r.day === today)
+  const row = state.days[today] && state.days[today].row
+  if (typeof row !== 'string') return
+  for (const r of staleReminders(row, state.reminders, minutes)) {
+    state.reminders = state.reminders.filter((x) => x !== r)
+    if (!r.messageId || !deps.remove) continue
+    try {
+      await deps.remove(r.messageId)
+    } catch (e) {
+      log(`${today}: old reminder ${r.messageId} not deleted: ${e.message}`)
+    }
+  }
+  for (const iv of dueOutages(row, state.reminders, minutes)) {
+    const inMin = iv.start - minutes
+    let messageId
+    try {
+      messageId = (await deps.send(reminderPost(iv, inMin), { silent: false })) || null
+    } catch (e) {
+      problems.add('telegram')
+      log(`${today}: reminder for ${fmtRange(iv)}: ${e.message}`)
+      continue
+    }
+    state.reminders.push({ day: today, start: iv.start, end: iv.end, messageId })
+    log(`${today}: reminder for ${fmtRange(iv)} (${inMin} min before)`)
+  }
 }
 
 module.exports = { runOnce, readRow62 }

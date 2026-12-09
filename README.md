@@ -26,6 +26,20 @@ Post format (Telegram HTML):
 A change post shows the new times in bold and the replaced times struck through. It replaces
 the day's earlier post: the bot deletes that post, so the channel shows one current post a day.
 
+## Reminders
+
+About 15 minutes before each 6.2 outage of today, the bot posts a reminder with sound:
+
+```
+⏰ Через 15 хв відключення
+┃ 10:00 – 11:30
+```
+
+A run sends it from 15 to 5 minutes before the start, so one failed run does not lose it. No
+reminder goes out from 23:00 to 07:00, so an outage at 07:00 gets none. If a schedule change
+moves, extends, shortens or removes an outage that has a reminder and has not started, the bot
+deletes the reminder. The new time then gets its own reminder. Other reminders stay in the channel.
+
 ## When something fails
 
 The channel stays silent. The owner gets the GitHub e-mail for a failed run, once for each
