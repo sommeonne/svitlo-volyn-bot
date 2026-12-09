@@ -86,7 +86,12 @@ function changePost(ymd, todayYmd, oldRow, newRow) {
   return `${head}\n${LEAD}\n<blockquote>${lines}</blockquote>`
 }
 
+// A reminder shortly before an outage. inMin: the minutes left to its start.
+function reminderPost(iv, inMin) {
+  return `<b>⏰ Через ${inMin} хв відключення</b>\n<blockquote><b>${fmtRange(iv)}</b></blockquote>`
+}
+
 // 23:00–07:00 Kyiv: posts arrive without sound.
 const isQuiet = (minutes) => minutes < 7 * 60 || minutes >= 23 * 60
 
-module.exports = { rowToIntervals, fmtRange, pairChanges, dayPost, changePost, isQuiet }
+module.exports = { rowToIntervals, fmtRange, pairChanges, dayPost, changePost, reminderPost, isQuiet }
