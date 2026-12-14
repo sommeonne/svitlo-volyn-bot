@@ -1,14 +1,6 @@
 {
   "version": 1,
   "days": {
-    "2026-12-14": {
-      "url": "/media/2026/12/6b2053451ea1f_GPV.png",
-      "created": "2026-12-14T22:36:21+00:00",
-      "row": "000000000000000000000000000000111111100000001111",
-      "posted": true,
-      "unreadable": false,
-      "messageId": 29
-    },
     "2026-12-15": {
       "url": "/media/2026/12/6b204c798fe36_GPV.png",
       "created": "2026-12-14T22:07:21+00:00",
@@ -131,18 +123,5 @@
     }
   ],
   "keepaliveAt": "2026-12-14T19:50:32.022Z",
-  "reminders": [
-    {
-      "day": "2026-12-14",
-      "start": 900,
-      "end": 1110,
-      "messageId": 25
-    },
-    {
-      "day": "2026-12-14",
-      "start": 1320,
-      "end": 1380,
-      "messageId": 27
-    }
-  ]
+  "reminders": []
 }
