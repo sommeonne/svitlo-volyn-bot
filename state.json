@@ -141,5 +141,12 @@
     }
   ],
   "keepaliveAt": "2026-12-14T19:50:32.022Z",
-  "reminders": []
+  "reminders": [
+    {
+      "day": "2026-12-16",
+      "start": 960,
+      "end": 1170,
+      "messageId": 34
+    }
+  ]
 }
