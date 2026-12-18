@@ -2,15 +2,15 @@
   "version": 1,
   "days": {
     "2026-12-18": {
-      "url": "/media/2026/12/6b24c38fe20c8_GPV.png",
-      "created": "2026-12-18T07:24:32+00:00",
-      "row": "000000000000000000000000000000000000000000000000",
+      "url": "/media/2026/12/6b24cf54835be_GPV.png",
+      "created": "2026-12-18T08:14:44+00:00",
+      "row": "000000000000000001110000000000000000000000000000",
       "posted": true,
       "unreadable": false,
-      "messageId": 40
+      "messageId": 41
     }
   },
-  "downSince": "2026-12-18T06:15:36.005Z",
+  "downSince": null,
   "reported": [],
   "posts": [
     {
@@ -174,8 +174,21 @@
       "day": "2026-12-18",
       "kind": "none",
       "delayMin": 1
+    },
+    {
+      "at": "2026-12-18T06:20:35.561Z",
+      "day": "2026-12-18",
+      "kind": "change",
+      "delayMin": 6
     }
   ],
   "keepaliveAt": "2026-12-14T19:50:32.022Z",
-  "reminders": []
+  "reminders": [
+    {
+      "day": "2026-12-18",
+      "start": 510,
+      "end": 600,
+      "messageId": 42
+    }
+  ]
 }
