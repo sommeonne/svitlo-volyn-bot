@@ -2,18 +2,16 @@
   "version": 1,
   "days": {
     "2026-12-22": {
-      "url": "/media/2026/12/6b2a3e0ba090d_GPV.png",
-      "created": "2026-12-22T11:08:27+00:00",
-      "row": "000000000000000000000000000000000000001100000000",
+      "url": "/media/2026/12/6b2a600e9bdcd_GPV.png",
+      "created": "2026-12-22T13:33:34+00:00",
+      "row": "000000000000000000000000000000000000000000000000",
       "posted": true,
       "unreadable": false,
-      "messageId": 49
+      "messageId": 50
     }
   },
   "downSince": null,
-  "reported": [
-    "telegram"
-  ],
+  "reported": [],
   "posts": [
     {
       "at": "2026-12-07T19:50:34.948Z",
@@ -218,6 +216,12 @@
       "day": "2026-12-22",
       "kind": "new",
       "delayMin": 1
+    },
+    {
+      "at": "2026-12-22T11:40:44.623Z",
+      "day": "2026-12-22",
+      "kind": "none",
+      "delayMin": 7
     }
   ],
   "keepaliveAt": "2026-12-21T19:50:59.034Z",
