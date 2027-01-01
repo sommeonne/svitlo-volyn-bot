@@ -8,17 +8,19 @@
       "posted": true,
       "unreadable": false,
       "messageId": 74
+    },
+    "2027-01-02": {
+      "url": "/media/2027/01/6b38054c7a323_GPV.png",
+      "created": "2027-01-01T21:58:04+00:00",
+      "row": "000000000000000000000000000000000000000000000000",
+      "posted": true,
+      "unreadable": false,
+      "messageId": 75
     }
   },
   "downSince": null,
   "reported": [],
   "posts": [
-    {
-      "at": "2026-12-10T02:20:36.735Z",
-      "day": "2026-12-10",
-      "kind": "change",
-      "delayMin": 3
-    },
     {
       "at": "2026-12-10T04:45:32.424Z",
       "day": "2026-12-10",
@@ -312,6 +314,12 @@
       "day": "2027-01-01",
       "kind": "none",
       "delayMin": 1
+    },
+    {
+      "at": "2027-01-01T20:01:04.076Z",
+      "day": "2027-01-02",
+      "kind": "none",
+      "delayMin": 3
     }
   ],
   "keepaliveAt": "2026-12-28T19:55:35.231Z",
